@@ -1,0 +1,30 @@
+OpenWave
+Copyright (c) 2026 Kiyanoush BAYAR
+
+The Phone app, which is everything outside the service/ folder, is free
+software: you can redistribute it and/or modify it under the terms of version 3
+of the GNU Lesser General Public License as published by the Free Software
+Foundation. See COPYING.LESSER and COPYING.
+
+The files in the service/ folder, except the patches, are free software: you can
+redistribute them and/or modify them under the terms of the GNU General Public
+License as published by the Free Software Foundation, either version 2 of the
+License, or (at your option) any later version. See service/COPYING.
+
+The patches in the service/ folder change oFono and ofono-binder-plugin and are
+under the license of the project they change, version 2 of the GNU General
+Public License.
+
+It is distributed WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the license for details.
+
+Additional terms under section 7 of the GNU General Public License version 3
+apply to all material outside the service/ folder whose copyright is held by the
+author named above:
+
+1. (section 7b) Copies and modified versions must preserve the attribution
+   "Based on OpenWave", in their source distribution and in any legal notices
+   that they display.
+2. (section 7c) Modified versions must be marked in a reasonable way as
+   different from the original, and must not misrepresent the origin of this
+   material.
