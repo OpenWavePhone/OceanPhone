@@ -1,0 +1,12 @@
+--- a/src/dbus-access.c
++++ b/src/dbus-access.c
+@@ -241,7 +241,8 @@
+ 		l = next;
+ 	}
+ 
+-	return TRUE;
++	return intf != OFONO_DBUS_ACCESS_INTF_VOICECALL
++			&& intf != OFONO_DBUS_ACCESS_INTF_VOICECALLMGR;
+ }
+ 
+ /**

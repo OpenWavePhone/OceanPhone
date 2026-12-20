@@ -1,0 +1,20 @@
+schema = 1
+id = "com.openwave.phone"
+name = "Phone"
+version = "0.1.0"
+kind = "application"
+executable = "bin/ocean-phone"
+runtime = "openwave-qt"
+icon = "share/icons/icon.svg"
+single_instance = true
+accepts_paths = false
+draw_under_status_bar = true
+developer = "OpenWave"
+comment = "Dial phone numbers"
+categories = ["Network", "Telephony"]
+
+[sandbox]
+profile = "standard"
+
+[permissions]
+request = []

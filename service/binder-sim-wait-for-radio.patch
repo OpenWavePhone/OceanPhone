@@ -1,0 +1,12 @@
+--- a/src/binder_sim.c	2026-12-20 16:58:51.437676819 +0300
++++ b/src/binder_sim.c	2026-12-20 16:58:51.475662605 +0300
+@@ -1158,7 +1158,8 @@
+             binder_sim_invalidate_passwd_state(self);
+         }
+ 
+-        if (!self->inserted) {
++        if (!self->inserted && !(sim->app &&
++            sim->app->app_state == RADIO_APP_STATE_DETECTED)) {
+             self->inserted = TRUE;
+             ofono_info("SIM card OK");
+             ofono_sim_inserted_notify(self->sim, TRUE);

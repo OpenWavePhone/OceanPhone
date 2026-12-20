@@ -1,0 +1,29 @@
+--- a/src/voicecall.c
++++ b/src/voicecall.c
+@@ -2726,12 +2726,13 @@
+ 	voicecall_set_call_status(call, CALL_STATUS_DISCONNECTED);
+ 
+ 	if (!call->untracked) {
+-		if (prev_status == CALL_STATUS_INCOMING ||
+-				prev_status == CALL_STATUS_WAITING)
++		if ((prev_status == CALL_STATUS_INCOMING ||
++				prev_status == CALL_STATUS_WAITING) &&
++				reason != OFONO_DISCONNECT_REASON_LOCAL_HANGUP)
+ 			__ofono_history_call_missed(modem, call->call, ts);
+ 		else
+ 			__ofono_history_call_ended(modem, call->call,
+-							call->detect_time, ts);
++							call->start_time, ts);
+ 	}
+ 
+ 	voicecalls_emit_call_removed(vc, call);
+@@ -2840,6 +2841,9 @@
+ 
+ 	v->detect_time = time(NULL);
+ 
++	if (call->status == CALL_STATUS_ACTIVE)
++		v->start_time = v->detect_time;
++
+ 	if (call->status == CALL_STATUS_INCOMING ||
+ 			call->status == CALL_STATUS_WAITING) {
+ 		/* Incoming calls have to go through filtering */

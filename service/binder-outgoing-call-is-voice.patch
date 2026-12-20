@@ -1,0 +1,25 @@
+--- a/src/binder_voicecall.c
++++ b/src/binder_voicecall.c
+@@ -772,6 +772,11 @@
+             o = o->next;
+ 
+         } else if (nc && (!oc || (nc->oc.id < oc->oc.id))) {
++            if (self->dial_cb &&
++                nc->oc.direction == OFONO_CALL_DIRECTION_MOBILE_ORIGINATED) {
++                ((BinderVoiceCallInfo*)n->data)->oc.type =
++                    OFONO_CALL_MODE_VOICE;
++            }
+             if (nc->oc.type == OFONO_CALL_MODE_VOICE) {
+                 /* new voice call */
+                 if (nc->oc.status != OFONO_CALL_STATUS_INCOMING) {
+@@ -816,6 +821,10 @@
+ 
+         } else {
+             /* Both old and new call exist */
++            if (oc->oc.type == OFONO_CALL_MODE_VOICE) {
++                ((BinderVoiceCallInfo*)n->data)->oc.type =
++                    OFONO_CALL_MODE_VOICE;
++            }
+             if (!binder_voicecall_ofono_call_equal(&nc->oc, &oc->oc) &&
+                 nc->oc.type == OFONO_CALL_MODE_VOICE) {
+                 ofono_voicecall_notify(vc, &nc->oc);
