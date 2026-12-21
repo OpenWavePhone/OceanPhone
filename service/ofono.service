@@ -1,7 +1,7 @@
 [Unit]
 Description=Telephony service of the Phone app
-Requires=dbus.service openwave-identityd.socket
-After=dbus.service openwave-identityd.socket
+Requires=dbus.service
+After=dbus.service
 ConditionPathExists=/etc/ofono/binder.conf
 
 [Service]
@@ -10,10 +10,7 @@ BusName=org.ofono
 User=root
 StateDirectory=ofono
 EnvironmentFile=-/var/lib/environment/ofono/*.conf
-ExecStartPre=-/System/Services/openwave-register-service-identity --invalidate ofono
 ExecStart=/System/Applications/com.openwave.phone/sbin/ofonod -n --nobacktrace $OFONO_ARGS $OFONO_DEBUG
-ExecStartPost=-/System/Services/openwave-register-service-identity ofono
-ExecStopPost=-/System/Services/openwave-register-service-identity --invalidate ofono
 Restart=always
 RestartSec=3
 

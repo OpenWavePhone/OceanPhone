@@ -1,14 +1,11 @@
 #pragma once
 
-#include <QDBusConnection>
-#include <QDBusMessage>
-#include <QDBusObjectPath>
-#include <QMap>
-#include <QObject>
-#include <QString>
-#include <QVariantMap>
+#include "Radio.h"
 
-#include <functional>
+#include <QObject>
+#include <QSet>
+#include <QString>
+#include <QTimer>
 
 class Telephony : public QObject
 {
@@ -19,8 +16,7 @@ class Telephony : public QObject
     Q_PROPERTY(QString error READ error NOTIFY changed)
 
 public:
-    explicit Telephony(const QDBusConnection &bus, QObject *parent = nullptr,
-                       int dialTimeout = 30000);
+    explicit Telephony(Radio *radio, QObject *parent = nullptr, int dialTimeout = 30000);
 
     bool available() const;
     bool inCall() const;
@@ -34,30 +30,20 @@ public:
 signals:
     void changed();
 
-private slots:
-    void modemListChanged();
-    void propertyChanged(const QDBusMessage &message);
-    void callAdded(const QDBusMessage &message);
-    void callRemoved(const QDBusMessage &message);
-
 private:
-    void reload();
-    void reset();
-    void readNetwork();
-    void readCalls();
+    void update();
     void endCalls();
-    void ask(const QString &path, const QString &interface, const QString &method,
-             const QVariantList &arguments,
-             const std::function<void(const QDBusMessage &)> &done, int timeout = 5000);
+    void dialFailed();
+    bool has(const QString &status) const;
 
-    QDBusConnection m_bus;
+    Radio *m_radio;
     QString m_modem;
-    QString m_operator;
-    QString m_registration;
     QString m_error;
-    QMap<QString, QString> m_calls;
-    quint64 m_generation = 0;
-    int m_dialTimeout;
+    QSet<QString> m_known;
+    QTimer m_dialTimer;
+    qlonglong m_dialed = 0;
+    qlonglong m_failures = 0;
+    quint64 m_attempt = 0;
     bool m_dialing = false;
     bool m_abandoned = false;
 };

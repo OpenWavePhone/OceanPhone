@@ -1,11 +1,11 @@
 #include "CallHistory.h"
 #include "DialNumber.h"
+#include "HalfRadio.h"
 #include "Telephony.h"
 
 #include <OpenWave/Application.h>
 #include <OpenWave/ApplicationChannel.h>
 #include <OpenWave/WallpaperClient.h>
-#include <QDBusConnection>
 #include <QGuiApplication>
 #include <QIcon>
 #include <QJsonObject>
@@ -23,8 +23,9 @@ int main(int argc, char *argv[])
     app.setWindowIcon(QIcon(QStringLiteral(":/qt/qml/OceanPhone/assets/icon.svg")));
 
     DialNumber dialNumber;
-    Telephony telephony(QDBusConnection::systemBus());
-    CallHistory callHistory(QDBusConnection::systemBus());
+    HalfRadio radio;
+    Telephony telephony(&radio);
+    CallHistory callHistory(&radio);
     WallpaperClient wallpaper;
     QQmlApplicationEngine engine;
     OpenWave::Application::initialize(&engine);

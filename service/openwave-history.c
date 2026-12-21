@@ -15,11 +15,8 @@
 #include <ofono/plugin.h>
 #include <ofono/types.h>
 
-#include "openwave-caller.h"
-
 #define HISTORY_PATH "/"
 #define HISTORY_INTERFACE "org.openwave.CallHistory"
-#define HISTORY_DENIED HISTORY_INTERFACE ".Error.Denied"
 #define HISTORY_LIMIT 500
 
 struct record {
@@ -28,11 +25,6 @@ struct record {
 	char *kind;
 	gint64 when;
 	guint32 duration;
-};
-
-struct request {
-	DBusConnection *connection;
-	DBusMessage *message;
 };
 
 static GQueue records = G_QUEUE_INIT;
@@ -209,14 +201,15 @@ static struct ofono_history_driver history_driver = {
 	.call_missed = history_call_missed,
 };
 
-static void reply_list(struct request *request)
+static DBusMessage *list_calls(DBusConnection *connection,
+					DBusMessage *message, void *data)
 {
-	DBusMessage *reply = dbus_message_new_method_return(request->message);
+	DBusMessage *reply = dbus_message_new_method_return(message);
 	DBusMessageIter iter, array, entry;
 	GList *l;
 
 	if (!reply)
-		return;
+		return NULL;
 
 	dbus_message_iter_init_append(reply, &iter);
 	dbus_message_iter_open_container(&iter, DBUS_TYPE_ARRAY, "(ussxu)",
@@ -242,23 +235,23 @@ static void reply_list(struct request *request)
 	}
 
 	dbus_message_iter_close_container(&iter, &array);
-	g_dbus_send_message(request->connection, reply);
+
+	return reply;
 }
 
-static void reply_delete(struct request *request)
+static DBusMessage *delete_calls(DBusConnection *connection,
+					DBusMessage *message, void *data)
 {
 	dbus_uint32_t *ids = NULL;
 	int count = 0, i;
 	gboolean removed = FALSE;
 	GList *l;
 
-	if (!dbus_message_get_args(request->message, NULL,
+	if (!dbus_message_get_args(message, NULL,
 				DBUS_TYPE_ARRAY, DBUS_TYPE_UINT32, &ids, &count,
-				DBUS_TYPE_INVALID)) {
-		g_dbus_send_error(request->connection, request->message,
-				DBUS_ERROR_INVALID_ARGS, "Expected call ids");
-		return;
-	}
+				DBUS_TYPE_INVALID))
+		return g_dbus_create_error(message, DBUS_ERROR_INVALID_ARGS,
+							"Expected call ids");
 
 	for (l = records.head; l; ) {
 		struct record *record = l->data;
@@ -280,81 +273,19 @@ static void reply_delete(struct request *request)
 	if (removed)
 		save_records();
 
-	g_dbus_send_reply(request->connection, request->message,
-							DBUS_TYPE_INVALID);
+	g_dbus_send_reply(connection, message, DBUS_TYPE_INVALID);
 
 	if (removed)
 		changed();
-}
-
-static void request_free(void *data)
-{
-	struct request *request = data;
-
-	dbus_message_unref(request->message);
-	dbus_connection_unref(request->connection);
-	g_free(request);
-}
-
-static void caller_resolved(DBusPendingCall *pending, void *data)
-{
-	struct request *request = data;
-	DBusMessage *reply = dbus_pending_call_steal_reply(pending);
-
-	if (!openwave_caller_is_phone(reply))
-		g_dbus_send_error(request->connection, request->message,
-				HISTORY_DENIED,
-				"Only the Phone app may use the call history");
-	else if (dbus_message_is_method_call(request->message,
-						HISTORY_INTERFACE, "List"))
-		reply_list(request);
-	else
-		reply_delete(request);
-
-	if (reply)
-		dbus_message_unref(reply);
-}
-
-static DBusMessage *authorize(DBusConnection *connection, DBusMessage *message,
-								void *data)
-{
-	const char *sender = dbus_message_get_sender(message);
-	DBusPendingCall *pending = NULL;
-	struct request *request;
-	DBusMessage *call;
-
-	call = sender ? openwave_caller_question(sender) : NULL;
-
-	if (!call || !dbus_connection_send_with_reply(connection, call,
-							&pending, 5000)
-			|| !pending) {
-		if (call)
-			dbus_message_unref(call);
-
-		return g_dbus_create_error(message, HISTORY_DENIED,
-					"The caller could not be checked");
-	}
-
-	dbus_message_unref(call);
-
-	request = g_new0(struct request, 1);
-	request->connection = dbus_connection_ref(connection);
-	request->message = dbus_message_ref(message);
-
-	if (!dbus_pending_call_set_notify(pending, caller_resolved, request,
-							request_free))
-		request_free(request);
-
-	dbus_pending_call_unref(pending);
 
 	return NULL;
 }
 
 static const GDBusMethodTable history_methods[] = {
-	{ GDBUS_ASYNC_METHOD("List", NULL,
-			GDBUS_ARGS({ "calls", "a(ussxu)" }), authorize) },
+	{ GDBUS_METHOD("List", NULL,
+			GDBUS_ARGS({ "calls", "a(ussxu)" }), list_calls) },
 	{ GDBUS_ASYNC_METHOD("Delete",
-			GDBUS_ARGS({ "ids", "au" }), NULL, authorize) },
+			GDBUS_ARGS({ "ids", "au" }), NULL, delete_calls) },
 	{ }
 };
 

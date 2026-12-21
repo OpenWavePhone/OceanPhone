@@ -1,35 +1,22 @@
 #include "CallHistory.h"
 #include "DialNumber.h"
 
-#include <QDBusArgument>
-#include <QDBusMessage>
-#include <QDBusPendingCallWatcher>
-#include <QDBusServiceWatcher>
 #include <QDateTime>
 #include <QLocale>
+#include <QStringList>
 #include <QVariantMap>
 
 namespace {
 
-const QString Service = QStringLiteral("org.ofono");
-const QString Interface = QStringLiteral("org.openwave.CallHistory");
-
-QDBusMessage request(const QString &method)
-{
-    QDBusMessage message = QDBusMessage::createMethodCall(Service, QStringLiteral("/"), Interface, method);
-    message.setAutoStartService(false);
-    return message;
-}
+constexpr int DeleteBatch = 64;
 
 }
 
-CallHistory::CallHistory(const QDBusConnection &bus, QObject *parent)
-    : QObject(parent), m_bus(bus)
+CallHistory::CallHistory(Radio *radio, QObject *parent)
+    : QObject(parent), m_radio(radio)
 {
-    auto *watcher = new QDBusServiceWatcher(Service, m_bus, QDBusServiceWatcher::WatchForOwnerChange, this);
-    connect(watcher, &QDBusServiceWatcher::serviceOwnerChanged, this, &CallHistory::reload);
-    m_bus.connect(Service, QStringLiteral("/"), Interface, QStringLiteral("Changed"), this, SLOT(reload()));
-    reload();
+    connect(m_radio, &Radio::changed, this, &CallHistory::update);
+    update();
 }
 
 bool CallHistory::missedOnly() const
@@ -120,48 +107,75 @@ QVariantList CallHistory::rows() const
     return rows;
 }
 
+void CallHistory::update()
+{
+    const Radio::State &state = m_radio->state();
+    if (!state.ready)
+        return;
+    if (state.modem.isEmpty()) {
+        ++m_generation;
+        m_modem.clear();
+        finish({}, tr("Call history is unavailable"));
+        return;
+    }
+    if (state.modem == m_modem && state.history == m_serial)
+        return;
+    m_modem = state.modem;
+    m_serial = state.history;
+    reload();
+}
+
 void CallHistory::reload()
 {
-    auto *watcher = new QDBusPendingCallWatcher(m_bus.asyncCall(request(QStringLiteral("List")), 8000), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this,
-            [this, generation = ++m_generation](QDBusPendingCallWatcher *finished) {
-                finished->deleteLater();
-                if (generation != m_generation)
-                    return;
-                const QDBusMessage reply = finished->reply();
-                m_calls.clear();
-                m_loaded = true;
-                if (reply.type() != QDBusMessage::ReplyMessage || reply.arguments().size() != 1
-                    || reply.signature() != QStringLiteral("a(ussxu)")) {
-                    m_error = tr("Call history is unavailable");
-                    emit changed();
-                    return;
-                }
-                m_error.clear();
-                const QDBusArgument list = reply.arguments().constFirst().value<QDBusArgument>();
-                list.beginArray();
-                while (!list.atEnd()) {
-                    Call call;
-                    list.beginStructure();
-                    list >> call.id >> call.number >> call.kind >> call.when >> call.duration;
-                    list.endStructure();
-                    m_calls << call;
-                }
-                list.endArray();
-                emit changed();
-            });
+    fetch({}, ++m_generation);
+}
+
+void CallHistory::fetch(const QList<Call> &calls, quint64 generation)
+{
+    m_radio->control(m_modem, QStringLiteral("history"), {{QStringLiteral("offset"), qlonglong(calls.size())}},
+        [this, calls, generation](bool succeeded, const QVariantMap &reply) {
+            if (generation != m_generation)
+                return;
+            if (!succeeded) {
+                finish({}, tr("Call history is unavailable"));
+                return;
+            }
+            QList<Call> all = calls;
+            for (int index = 0;; ++index) {
+                const QString entry = reply.value(QStringLiteral("e%1").arg(index)).toString();
+                if (entry.isEmpty())
+                    break;
+                const QStringList fields = entry.split(QLatin1Char('|'));
+                if (fields.size() < 5)
+                    continue;
+                all << Call{fields.at(0).toUInt(), fields.mid(4).join(QLatin1Char('|')), fields.at(3),
+                            fields.at(1).toLongLong(), fields.at(2).toUInt()};
+            }
+            if (all.size() > calls.size() && all.size() < reply.value(QStringLiteral("total")).toLongLong())
+                fetch(all, generation);
+            else
+                finish(all, QString());
+        });
+}
+
+void CallHistory::finish(const QList<Call> &calls, const QString &error)
+{
+    m_calls = calls;
+    m_error = error;
+    m_loaded = true;
+    emit changed();
 }
 
 void CallHistory::remove(const QVariantList &ids)
 {
-    QList<uint> values;
-    for (const QVariant &id : ids)
-        values << id.toUInt();
-    QDBusMessage message = request(QStringLiteral("Delete"));
-    message.setArguments({QVariant::fromValue(values)});
-    auto *watcher = new QDBusPendingCallWatcher(m_bus.asyncCall(message, 8000), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *finished) {
-        finished->deleteLater();
-        reload();
-    });
+    if (m_modem.isEmpty())
+        return;
+    for (int first = 0; first < ids.size(); first += DeleteBatch) {
+        QStringList batch;
+        for (const QVariant &id : ids.mid(first, DeleteBatch))
+            batch << QString::number(id.toUInt());
+        m_radio->control(m_modem, QStringLiteral("history_delete"),
+                         {{QStringLiteral("ids"), batch.join(QLatin1Char(','))}},
+                         [this](bool, const QVariantMap &) { reload(); });
+    }
 }
