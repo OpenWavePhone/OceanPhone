@@ -33,6 +33,14 @@ public:
         setCall(call);
     }
 
+    void startAudio()
+    {
+        m_next.audio = QStringLiteral("audio:android-audio");
+        m_next.audioMode = QStringLiteral("normal");
+        m_next.micMuted = false;
+        publish(m_next);
+    }
+
     void stop()
     {
         const qlonglong serial = m_next.history;
@@ -122,6 +130,14 @@ private:
         } else if (call && operation == QStringLiteral("hangup")) {
             log << QStringLiteral("end");
             setCall(QString());
+        } else if (device == m_next.audio && operation == QStringLiteral("set_mode")) {
+            m_next.audioMode = arguments.value(QStringLiteral("mode")).toString();
+            log << QStringLiteral("mode ") + m_next.audioMode;
+            publish(m_next);
+        } else if (device == m_next.audio && operation == QStringLiteral("set_mic_mute")) {
+            m_next.micMuted = arguments.value(QStringLiteral("muted")).toBool();
+            log << QStringLiteral("mute ") + QString::number(m_next.micMuted);
+            publish(m_next);
         } else if (operation == QStringLiteral("send_tones")) {
             log << QStringLiteral("tone ") + arguments.value(QStringLiteral("tones")).toString();
         } else if (operation == QStringLiteral("history") && !denied) {

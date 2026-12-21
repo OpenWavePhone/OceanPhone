@@ -104,7 +104,8 @@ private:
     {
         const char *subsystem = record ? half_record_get_string(record, "subsystem") : nullptr;
         if (type == HALF_EVENT_SERVICE_LOST || type == HALF_EVENT_SERVICE_RESTORED
-            || type == HALF_EVENT_DROPPED || qstrcmp(subsystem, "modem") == 0 || qstrcmp(subsystem, "call") == 0)
+            || type == HALF_EVENT_DROPPED || qstrcmp(subsystem, "modem") == 0 || qstrcmp(subsystem, "call") == 0
+            || qstrcmp(subsystem, "audio") == 0)
             static_cast<HalfRadioWorker *>(data)->m_dirty = true;
     }
 
@@ -141,8 +142,24 @@ private:
                     state.calls << call;
             }
         }
+        half_list *audio = nullptr;
+        if (m_client && half_list_devices(m_client, "audio", &audio) == HALF_OK) {
+            for (size_t i = 0; i < half_list_size(audio); ++i) {
+                const half_record *record = half_list_at(audio, i);
+                if (!half_record_get_string(record, "mode"))
+                    continue;
+                if (state.audio.isEmpty() || text(record, "id") < state.audio) {
+                    int muted = 0;
+                    half_record_get_boolean(record, "mic_muted", &muted);
+                    state.audio = text(record, "id");
+                    state.audioMode = text(record, "mode");
+                    state.micMuted = muted != 0;
+                }
+            }
+        }
         half_list_free(modems);
         half_list_free(calls);
+        half_list_free(audio);
         m_publish(state);
     }
 

@@ -27,6 +27,9 @@ public:
         qlonglong dialed = 0;
         qlonglong failures = 0;
         QString failed;
+        QString audio;
+        QString audioMode;
+        bool micMuted = false;
         QList<Call> calls;
     };
 
