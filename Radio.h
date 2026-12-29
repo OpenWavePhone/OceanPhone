@@ -3,6 +3,7 @@
 #include <QList>
 #include <QObject>
 #include <QString>
+#include <QStringList>
 #include <QVariantMap>
 
 #include <functional>
@@ -29,6 +30,8 @@ public:
         QString failed;
         QString audio;
         QString audioMode;
+        QString audioOutput;
+        QStringList audioOutputs;
         bool micMuted = false;
         QList<Call> calls;
     };

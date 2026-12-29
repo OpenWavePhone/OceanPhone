@@ -33,11 +33,13 @@ public:
         setCall(call);
     }
 
-    void startAudio()
+    void startAudio(const QStringList &outputs = {})
     {
         m_next.audio = QStringLiteral("audio:android-audio");
         m_next.audioMode = QStringLiteral("normal");
         m_next.micMuted = false;
+        m_next.audioOutputs = outputs;
+        m_next.audioOutput = outputs.value(0);
         publish(m_next);
     }
 
@@ -132,7 +134,18 @@ private:
             setCall(QString());
         } else if (device == m_next.audio && operation == QStringLiteral("set_mode")) {
             m_next.audioMode = arguments.value(QStringLiteral("mode")).toString();
+            if (!m_next.audioOutputs.isEmpty())
+                m_next.audioOutput = m_next.audioMode == QStringLiteral("in_call")
+                        && m_next.audioOutputs.contains(QStringLiteral("earpiece"))
+                    ? QStringLiteral("earpiece") : QStringLiteral("speaker");
             log << QStringLiteral("mode ") + m_next.audioMode;
+            publish(m_next);
+        } else if (device == m_next.audio && operation == QStringLiteral("set_output")) {
+            const QString output = arguments.value(QStringLiteral("output")).toString();
+            if (!m_next.audioOutputs.contains(output))
+                return false;
+            m_next.audioOutput = output;
+            log << QStringLiteral("output ") + output;
             publish(m_next);
         } else if (device == m_next.audio && operation == QStringLiteral("set_mic_mute")) {
             m_next.micMuted = arguments.value(QStringLiteral("muted")).toBool();

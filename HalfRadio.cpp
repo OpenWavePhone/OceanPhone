@@ -153,6 +153,8 @@ private:
                     half_record_get_boolean(record, "mic_muted", &muted);
                     state.audio = text(record, "id");
                     state.audioMode = text(record, "mode");
+                    state.audioOutput = text(record, "output");
+                    state.audioOutputs = text(record, "outputs").split(QLatin1Char(' '), Qt::SkipEmptyParts);
                     state.micMuted = muted != 0;
                 }
             }
