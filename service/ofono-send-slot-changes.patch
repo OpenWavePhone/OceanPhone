@@ -1,0 +1,11 @@
+--- a/src/slot-manager.c
++++ b/src/slot-manager.c
+@@ -244,7 +244,7 @@
+ 		g_object_ref(obj);
+ 
+ 		/* Emit the signals */
+-		for (p = 0; obj->queued_signals && p < MAX_PROPERTIES; p++) {
++		for (p = 1; obj->queued_signals && p < MAX_PROPERTIES; p++) {
+ 			if (obj->queued_signals & SIGNAL_BIT(p)) {
+ 				slot_base_emit_property_change(obj, p);
+ 			}
