@@ -127,6 +127,8 @@ void CallHistory::update()
 
 void CallHistory::reload()
 {
+    if (m_modem.isEmpty())
+        return;
     fetch({}, ++m_generation);
 }
 

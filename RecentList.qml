@@ -5,6 +5,7 @@ Item {
     id: recent
 
     required property var history
+    required property var people
     required property real unit
     property bool canCall: false
     property string note: ""
@@ -13,6 +14,7 @@ Item {
     readonly property var rows: history ? history.rows : []
     signal callRequested(string number)
     signal keypadRequested(string number)
+    signal contactRequested(string number)
 
     function px(value) {
         return value * 2 * unit
@@ -140,6 +142,9 @@ Item {
             required property var modelData
             readonly property bool open: recent.openId === modelData.ids[0]
             readonly property bool missed: modelData.direction === "missed"
+            readonly property string person: recent.people.nameOf(modelData.number)
+            readonly property string title: person || modelData.title
+            readonly property string detail: person ? modelData.title + " • " + modelData.detail : modelData.detail
 
             width: list.width
 
@@ -163,7 +168,7 @@ Item {
                 width: parent.width
                 height: recent.px(62)
                 Accessible.role: Accessible.Button
-                Accessible.name: entry.modelData.title + ", " + entry.modelData.detail + ", " + entry.modelData.time
+                Accessible.name: entry.title + ", " + entry.detail + ", " + entry.modelData.time
                 Accessible.onPressAction: rowArea.toggle()
 
                 Image {
@@ -191,7 +196,8 @@ Item {
                             id: name
                             width: Math.min(implicitWidth,
                                 parent.width - (count.visible ? count.implicitWidth + parent.spacing : 0))
-                            text: entry.modelData.title
+                            objectName: "recentName" + entry.index
+                            text: entry.title
                             color: entry.missed ? "#ff8275" : "white"
                             font.pixelSize: Math.max(1, Math.round(recent.px(21)))
                         }
@@ -205,8 +211,9 @@ Item {
                         }
                     }
                     Label {
+                        objectName: "recentDetail" + entry.index
                         width: parent.width
-                        text: entry.modelData.detail
+                        text: entry.detail
                         color: "#b8ffffff"
                         font.pixelSize: Math.max(1, Math.round(recent.px(13)))
                     }
@@ -234,7 +241,7 @@ Item {
             Row {
                 id: actions
                 readonly property bool callable: entry.modelData.number.length > 0
-                readonly property real part: (width - leftPadding - 2 * spacing) / 3
+                readonly property real part: (width - leftPadding - 3 * spacing) / 4
 
                 visible: entry.open
                 width: parent.width
@@ -258,6 +265,14 @@ Item {
                     label: qsTr("Keypad")
                     color: "#1affffff"
                     onTapped: recent.keypadRequested(entry.modelData.number)
+                }
+                Action {
+                    objectName: "recentContact" + entry.index
+                    visible: actions.callable
+                    width: actions.part
+                    label: qsTr("Contact")
+                    color: "#1affffff"
+                    onTapped: recent.contactRequested(entry.modelData.number)
                 }
                 Action {
                     objectName: "recentDelete" + entry.index

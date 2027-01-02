@@ -2,6 +2,7 @@
 
 #include <QObject>
 #include <QString>
+#include <QStringList>
 
 class DialNumber : public QObject
 {
@@ -25,10 +26,16 @@ public:
     Q_INVOKABLE void clear();
     Q_INVOKABLE void set(const QString &number);
 
+    // Takes the number of a tel: address that another application has sent. It is only shown: the call is up to the user.
+    void open(const QStringList &arguments);
+
     static QString format(const QString &number);
+    // The number in a tel: address, or nothing if it has one that Phone can't dial
+    static QString fromAddress(const QString &address);
 
 signals:
     void numberChanged();
+    void opened();
 
 private:
     QString m_number;

@@ -25,6 +25,8 @@ public:
     bool loaded() const;
 
     Q_INVOKABLE void remove(const QVariantList &ids);
+    // Reads the calls again, which also brings "Today" and "Yesterday" up to date
+    Q_INVOKABLE void reload();
 
 signals:
     void changed();
@@ -39,7 +41,6 @@ private:
     };
 
     void update();
-    void reload();
     void fetch(const QList<Call> &calls, quint64 generation);
     void finish(const QList<Call> &calls, const QString &error);
 

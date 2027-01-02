@@ -11,8 +11,11 @@ WRApplicationWindow {
     required property var dialNumber
     required property var telephony
     required property var callHistory
+    required property var links
     property bool recentShown: false
     property var wallpaperClient: null
+    property string notice: ""
+    readonly property string typedName: people.nameOf(dialNumber.number)
     readonly property bool wide: width > height
     readonly property real unit: Math.min(width, height) / 768
     readonly property real statusInset: Math.min(70, Math.min(width, height) * 0.1)
@@ -47,6 +50,35 @@ WRApplicationWindow {
             if (Qt.application.state === Qt.ApplicationActive)
                 root.callHistory.reload()
         }
+    }
+
+    Connections {
+        target: root.dialNumber
+        function onOpened() {
+            root.telephony.dismissError()
+            root.recentShown = false
+        }
+    }
+    Connections {
+        target: root.links
+        function onFailed() {
+            root.notice = qsTr("The contact could not be opened")
+            noticeTimer.restart()
+        }
+    }
+    Timer {
+        id: noticeTimer
+        interval: 5000
+        onTriggered: root.notice = ""
+    }
+
+    // The user is asked for the contacts in the list, never while somebody dials.
+    People {
+        id: people
+        readonly property var listed: [...new Set(root.callHistory.rows.map(row => row.number))]
+        active: true
+        mayAsk: root.recentShown
+        numbers: listed.concat(root.dialNumber.number)
     }
 
     Shortcut { sequence: "Back"; onActivated: root.showMinimized() }
@@ -153,9 +185,10 @@ WRApplicationWindow {
             width: Math.min(parent.width, 768 * root.unit)
             visible: root.recentShown
             history: root.callHistory
+            people: people
             unit: root.unit
             canCall: root.telephony.available && !root.telephony.inCall
-            note: root.telephony.error
+            note: root.telephony.error || root.notice
             onCallRequested: number => {
                 root.telephony.dismissError()
                 root.telephony.dial(number)
@@ -165,6 +198,7 @@ WRApplicationWindow {
                 root.dialNumber.set(number)
                 root.recentShown = false
             }
+            onContactRequested: number => root.links.open(people.addressOf(number))
         }
 
         Item {
@@ -217,7 +251,8 @@ WRApplicationWindow {
                 Text {
                     objectName: "statusText"
                     width: parent.width
-                    text: root.telephony.status
+                    text: root.typedName && !root.telephony.inCall && !root.telephony.error
+                        ? root.typedName + " • " + root.telephony.status : root.telephony.status
                     color: "#b8ffffff"
                     font.family: Fonts.family
                     font.weight: Font.Light

@@ -7,14 +7,15 @@ executable = "bin/ocean-phone"
 runtime = "openwave-qt"
 icon = "share/icons/icon.svg"
 single_instance = true
-accepts_paths = false
+accepts_paths = true
 draw_under_status_bar = true
 developer = "OpenWave"
 comment = "Dial phone numbers"
 categories = ["Network", "Telephony"]
+uri_schemes = ["tel"]
 
 [sandbox]
 profile = "standard"
 
 [permissions]
-request = []
+request = ["contacts.read"]
